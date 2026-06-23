@@ -1,14 +1,29 @@
-<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (C) 2026 The Android Open Source Project
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~      http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <group
-        android:translateX="22"
-        android:translateY="22">
-        <path
-            android:fillColor="#FFFFFF"
-            android:pathData="M32,8C18.745,8 8,18.745 8,32c0,13.255 10.745,24 24,24c4.3,0 8.34-1.13 11.84-3.1L54,60l-6.9-10.16C49.87,46.34 51,42.3 51,38c0-13.255-10.745-24-24-24zM28,46l-8-8l5.66-5.66L28,34.68l6.34-6.34L40,34L32,42l-4,4z" />
-    </group>
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+  <group android:scaleX="0.52"
+      android:scaleY="0.52"
+      android:translateX="230.4"
+      android:translateY="230.4">
+    <path
+        android:pathData="m476,840 l174.31,-440h40.92l174.31,440h-43.23l-47.62,-122L566.85,718l-47.62,122L476,840ZM160.77,724.62l-28.31,-28.31 195.85,-196.62q-34.23,-35 -68.12,-86.15Q226.31,362.38 210,320h43.23q14.62,33.62 44.23,77.23 29.62,43.62 59.16,74.15 52.23,-53 92.73,-116.34 40.5,-63.35 53.88,-115.04L95.38,240v-40L340,200v-49.23h40L380,200h244.62v40h-79.85q-17.92,62.77 -61.08,133.77 -43.15,71 -98.77,126.38l101.39,104.16 -15.39,41.23 -114.3,-117.31 -195.85,196.39ZM580.31,681.85h180.92l-90.46,-232.47 -90.46,232.47Z"
+        android:fillColor="#000000"/>
+  </group>
 </vector>
