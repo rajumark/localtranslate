@@ -33,11 +33,9 @@
 
 ## 🖼️ Screenshots
 
-| Translation Screen | Language Selector | Dark Mode |
+| Language Setup | Main Screen | Translation Result |
 |:---:|:---:|:---:|
-| *screenshot_1.png* | *screenshot_2.png* | *screenshot_3.png* |
-
-> **Note:** Add screenshots to the `docs/` folder and update the table above.
+| ![Language Setup](docs/Screenshot_1782201885.png) | ![Main Screen](docs/Screenshot_1782201890.png) | ![Translation Result](docs/Screenshot_1782201894.png) |
 
 ## 🛠️ Tech Stack
 
