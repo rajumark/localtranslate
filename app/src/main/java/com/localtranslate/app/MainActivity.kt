@@ -14,7 +14,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,11 +26,13 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -41,17 +42,15 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -87,6 +86,48 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun TranslateApp(viewModel: TranslateViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsState()
+    val downloadedLanguages by viewModel.downloadedLanguages.collectAsState()
+    val setupStep by viewModel.setupStep.collectAsState()
+
+    var showPicker by remember { mutableStateOf(false) }
+    var pickerMode by remember { mutableStateOf("") }
+
+    if (setupStep == SetupStep.SELECT_SOURCE) {
+        LanguagePickerScreen(
+            title = "Select source language",
+            languages = viewModel.languages,
+            downloadedLanguages = downloadedLanguages,
+            showBack = false,
+            onSelected = viewModel::setSourceLanguage
+        )
+        return
+    }
+    if (setupStep == SetupStep.SELECT_TARGET) {
+        LanguagePickerScreen(
+            title = "Select target language",
+            languages = viewModel.languages,
+            downloadedLanguages = downloadedLanguages,
+            showBack = false,
+            onSelected = viewModel::setTargetLanguage
+        )
+        return
+    }
+
+    if (showPicker) {
+        LanguagePickerScreen(
+            title = "Select ${pickerMode} Language",
+            languages = viewModel.languages,
+            downloadedLanguages = downloadedLanguages,
+            showBack = true,
+            onSelected = { lang ->
+                if (pickerMode == "From") viewModel.setSourceLanguage(lang)
+                else viewModel.setTargetLanguage(lang)
+                showPicker = false
+            },
+            onBack = { showPicker = false }
+        )
+        return
+    }
 
     Scaffold(
         topBar = {
@@ -118,54 +159,116 @@ fun TranslateApp(viewModel: TranslateViewModel = viewModel()) {
                 .padding(padding)
                 .imePadding()
                 .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             LanguageSelectorRow(
                 sourceLanguage = state.sourceLanguage,
                 targetLanguage = state.targetLanguage,
-                languages = viewModel.languages,
-                onSourceSelected = viewModel::setSourceLanguage,
-                onTargetSelected = viewModel::setTargetLanguage,
-                onSwap = viewModel::swapLanguages
+                onSourceClick = { showPicker = true; pickerMode = "From" },
+                onTargetClick = { showPicker = true; pickerMode = "To" },
+                onSwap = viewModel::swapLanguages,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
 
-            SourceInput(
-                text = state.sourceText,
-                onTextChange = viewModel::setSourceText,
-                onClear = viewModel::clear,
-                enabled = !state.isTranslating && !state.isModelDownloading
-            )
-
-            TranslateButton(
-                onClick = viewModel::translate,
-                enabled = state.sourceText.isNotBlank() && !state.isTranslating && !state.isModelDownloading,
-                isLoading = state.isTranslating || state.isModelDownloading,
-                loadingText = if (state.isModelDownloading) state.downloadProgress else "Translating..."
-            )
-
-            AnimatedVisibility(
-                visible = state.error != null,
-                enter = fadeIn() + slideInVertically(),
-                exit = fadeOut()
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                ErrorCard(message = state.error ?: "")
-            }
-
-            AnimatedVisibility(
-                visible = !state.isIdle && state.translatedText.isNotEmpty(),
-                enter = fadeIn() + slideInVertically(),
-                exit = fadeOut()
-            ) {
-                TranslationResult(
-                    text = state.translatedText,
-                    targetLanguage = state.targetLanguage.displayName
+                SourceInput(
+                    text = state.sourceText,
+                    onTextChange = viewModel::setSourceText,
+                    onClear = viewModel::clear,
+                    enabled = !state.isTranslating && !state.isModelDownloading
                 )
-            }
 
-            if (state.isIdle) {
-                EmptyState()
+                TranslateButton(
+                    onClick = viewModel::translate,
+                    enabled = state.sourceText.isNotBlank() && !state.isTranslating && !state.isModelDownloading,
+                    isLoading = state.isTranslating || state.isModelDownloading,
+                    loadingText = if (state.isModelDownloading) state.downloadProgress else "Translating..."
+                )
+
+                AnimatedVisibility(
+                    visible = state.error != null,
+                    enter = fadeIn() + slideInVertically(),
+                    exit = fadeOut()
+                ) {
+                    ErrorCard(message = state.error ?: "")
+                }
+
+                AnimatedVisibility(
+                    visible = !state.isIdle && state.translatedText.isNotEmpty(),
+                    enter = fadeIn() + slideInVertically(),
+                    exit = fadeOut()
+                ) {
+                    TranslationResult(
+                        text = state.translatedText,
+                        targetLanguage = state.targetLanguage.displayName
+                    )
+                }
+
+                if (state.isIdle) {
+                    EmptyState()
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LanguagePickerScreen(
+    title: String,
+    languages: List<TranslateLanguageOption>,
+    downloadedLanguages: Set<String>,
+    showBack: Boolean,
+    onSelected: (TranslateLanguageOption) -> Unit,
+    onBack: () -> Unit = {}
+) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(title) },
+                navigationIcon = {
+                    if (showBack) {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back"
+                            )
+                        }
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) {
+            items(languages) { language ->
+                TextButton(
+                    onClick = { onSelected(language) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                ) {
+                    Text(
+                        text = if (language.code in downloadedLanguages)
+                            "${language.displayName}  ✓"
+                        else
+                            language.displayName,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (language.code in downloadedLanguages)
+                            MaterialTheme.colorScheme.onSurface
+                        else
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                    )
+                }
             }
         }
     }
@@ -175,23 +278,41 @@ fun TranslateApp(viewModel: TranslateViewModel = viewModel()) {
 fun LanguageSelectorRow(
     sourceLanguage: TranslateLanguageOption,
     targetLanguage: TranslateLanguageOption,
-    languages: List<TranslateLanguageOption>,
-    onSourceSelected: (TranslateLanguageOption) -> Unit,
-    onTargetSelected: (TranslateLanguageOption) -> Unit,
-    onSwap: () -> Unit
+    onSourceClick: () -> Unit,
+    onTargetClick: () -> Unit,
+    onSwap: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        LanguageDropdown(
-            label = "From",
-            selected = sourceLanguage,
-            languages = languages,
-            onSelected = onSourceSelected,
-            modifier = Modifier.weight(1f)
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "From",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
+            )
+            TextButton(
+                onClick = onSourceClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        MaterialTheme.colorScheme.surfaceVariant,
+                        RoundedCornerShape(12.dp)
+                    ),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(
+                    text = sourceLanguage.displayName,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
+            }
+        }
 
         IconButton(
             onClick = onSwap,
@@ -208,77 +329,29 @@ fun LanguageSelectorRow(
             )
         }
 
-        LanguageDropdown(
-            label = "To",
-            selected = targetLanguage,
-            languages = languages,
-            onSelected = onTargetSelected,
-            modifier = Modifier.weight(1f)
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun LanguageDropdown(
-    label: String,
-    selected: TranslateLanguageOption,
-    languages: List<TranslateLanguageOption>,
-    onSelected: (TranslateLanguageOption) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    var expanded by mutableStateOf(false)
-
-    Column(modifier = modifier) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
-        )
-
-        Box {
-            OutlinedButton(
-                onClick = { expanded = true },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                contentPadding = ButtonDefaults.TextButtonContentPadding
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "To",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
+            )
+            TextButton(
+                onClick = onTargetClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        MaterialTheme.colorScheme.surfaceVariant,
+                        RoundedCornerShape(12.dp)
+                    ),
+                shape = RoundedCornerShape(12.dp)
             ) {
                 Text(
-                    text = selected.displayName,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 1
+                    text = targetLanguage.displayName,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(vertical = 8.dp)
                 )
-                Icon(
-                    imageVector = Icons.Filled.ArrowDropDown,
-                    contentDescription = "Select language",
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-
-            DropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false },
-                modifier = Modifier.heightIn(max = 300.dp)
-            ) {
-                languages.forEach { language ->
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = language.displayName,
-                                style = if (language.code == selected.code)
-                                    MaterialTheme.typography.bodyMedium
-                                else
-                                    MaterialTheme.typography.bodyMedium
-                            )
-                        },
-                        onClick = {
-                            onSelected(language)
-                            expanded = false
-                        }
-                    )
-                }
             }
         }
     }

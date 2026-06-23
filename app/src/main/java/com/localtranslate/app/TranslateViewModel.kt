@@ -3,6 +3,8 @@ package com.localtranslate.app
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.mlkit.common.model.DownloadConditions
+import com.google.mlkit.common.model.RemoteModelManager
+import com.google.mlkit.nl.translate.TranslateRemoteModel
 import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.Translator
 import com.google.mlkit.nl.translate.TranslatorOptions
@@ -13,6 +15,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+enum class SetupStep {
+    SELECT_SOURCE,
+    SELECT_TARGET,
+    DONE
+}
 
 data class TranslateLanguageOption(
     val code: String,
@@ -31,13 +39,33 @@ data class TranslateUiState(
     val isIdle: Boolean = true
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class TranslateViewModel : ViewModel() {
 
     private val _uiState = MutableStateFlow(TranslateUiState())
     val uiState: StateFlow<TranslateUiState> = _uiState.asStateFlow()
 
+    private val _downloadedLanguages = MutableStateFlow<Set<String>>(emptySet())
+    val downloadedLanguages: StateFlow<Set<String>> = _downloadedLanguages.asStateFlow()
+
+    private val _setupStep = MutableStateFlow(SetupStep.SELECT_SOURCE)
+    val setupStep: StateFlow<SetupStep> = _setupStep.asStateFlow()
+
+    private val modelManager = RemoteModelManager.getInstance()
+
     private var translator: Translator? = null
     private var translationJob: Job? = null
+
+    init {
+        refreshDownloadedModels()
+    }
+
+    fun refreshDownloadedModels() {
+        modelManager.getDownloadedModels(TranslateRemoteModel::class.java)
+            .addOnSuccessListener { models ->
+                _downloadedLanguages.value = models.mapNotNull { it.language }.toSet()
+            }
+    }
 
     val languages = listOf(
         TranslateLanguageOption("ar", "Arabic"),
@@ -75,11 +103,21 @@ class TranslateViewModel : ViewModel() {
     fun setSourceLanguage(language: TranslateLanguageOption) {
         _uiState.update { it.copy(sourceLanguage = language, translatedText = "", error = null) }
         closeTranslator()
+        if (_setupStep.value == SetupStep.SELECT_SOURCE) {
+            _setupStep.value = SetupStep.SELECT_TARGET
+        }
     }
 
     fun setTargetLanguage(language: TranslateLanguageOption) {
         _uiState.update { it.copy(targetLanguage = language, translatedText = "", error = null) }
         closeTranslator()
+        if (_setupStep.value == SetupStep.SELECT_TARGET) {
+            _setupStep.value = SetupStep.DONE
+        }
+    }
+
+    fun completeSetup() {
+        _setupStep.value = SetupStep.DONE
     }
 
     fun swapLanguages() {
@@ -150,6 +188,7 @@ class TranslateViewModel : ViewModel() {
                 _uiState.update {
                     it.copy(isModelDownloading = false, downloadProgress = "")
                 }
+                refreshDownloadedModels()
 
                 kotlinx.coroutines.suspendCancellableCoroutine<String> { continuation ->
                     translator.translate(state.sourceText)
