@@ -45,6 +45,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -187,9 +188,21 @@ fun TranslateApp(viewModel: TranslateViewModel = viewModel()) {
                 TranslateButton(
                     onClick = viewModel::translate,
                     enabled = state.sourceText.isNotBlank() && !state.isTranslating && !state.isModelDownloading,
-                    isLoading = state.isTranslating || state.isModelDownloading,
-                    loadingText = if (state.isModelDownloading) state.downloadProgress else "Translating..."
+                    isLoading = state.isTranslating && !state.isModelDownloading,
+                    loadingText = "Translating..."
                 )
+
+                AnimatedVisibility(
+                    visible = state.isModelDownloading,
+                    enter = fadeIn() + slideInVertically(),
+                    exit = fadeOut()
+                ) {
+                    DownloadProgressCard(
+                        language = state.downloadLanguage,
+                        progress = state.downloadProgressValue,
+                        status = state.downloadProgress
+                    )
+                }
 
                 AnimatedVisibility(
                     visible = state.error != null,
@@ -480,6 +493,49 @@ fun TranslationResult(
                 text = text,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+        }
+    }
+}
+
+@Composable
+fun DownloadProgressCard(
+    language: String,
+    progress: Float,
+    status: String
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer
+        )
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = "Downloading language model",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = status,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
             )
         }
     }

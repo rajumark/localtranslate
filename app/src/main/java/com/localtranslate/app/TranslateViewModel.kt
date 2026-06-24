@@ -35,6 +35,8 @@ data class TranslateUiState(
     val isTranslating: Boolean = false,
     val isModelDownloading: Boolean = false,
     val downloadProgress: String = "",
+    val downloadProgressValue: Float = 0f,
+    val downloadLanguage: String = "",
     val error: String? = null,
     val isIdle: Boolean = true
 )
@@ -157,37 +159,64 @@ class TranslateViewModel : ViewModel() {
             _uiState.update { it.copy(isTranslating = true, error = null, isIdle = false) }
 
             try {
-                val translator = getOrCreateTranslator(
-                    state.sourceLanguage.code,
-                    state.targetLanguage.code
-                )
+                val source = state.sourceLanguage.code
+                val target = state.targetLanguage.code
+
+                val downloadedModels = kotlinx.coroutines.suspendCancellableCoroutine<Set<TranslateRemoteModel>> { cont ->
+                    modelManager.getDownloadedModels(TranslateRemoteModel::class.java)
+                        .addOnSuccessListener { if (cont.isActive) cont.resume(it, null) }
+                        .addOnFailureListener { if (cont.isActive) cont.resume(emptySet(), null) }
+                }
+                val downloadedLangs = downloadedModels.mapNotNull { it.language }.toSet()
+
+                val langsNeeded = listOfNotNull(source, target)
+                    .filterNot { it in downloadedLangs }
+                    .distinct()
+
+                if (langsNeeded.isNotEmpty()) {
+                    _uiState.update {
+                        it.copy(isModelDownloading = true)
+                    }
+
+                    val conditions = DownloadConditions.Builder().build()
+
+                    for (lang in langsNeeded) {
+                        val model = TranslateRemoteModel.Builder(lang).build()
+                        _uiState.update {
+                            it.copy(
+                                downloadProgress = if (langsNeeded.size > 1)
+                                    "Downloading $lang model (${langsNeeded.indexOf(lang) + 1}/${langsNeeded.size})..."
+                                else
+                                    "Downloading $lang model...",
+                                downloadProgressValue = 0f,
+                                downloadLanguage = lang
+                            )
+                        }
+
+                        kotlinx.coroutines.suspendCancellableCoroutine<Unit> { continuation ->
+                            modelManager.download(model, conditions)
+                                .addOnSuccessListener {
+                                    if (continuation.isActive) continuation.resume(Unit, null)
+                                }
+                                .addOnFailureListener { e ->
+                                    if (continuation.isActive) {
+                                        continuation.resumeWith(Result.failure(e))
+                                    }
+                                }
+                        }
+                    }
+                }
 
                 _uiState.update {
                     it.copy(
-                        isModelDownloading = true,
-                        downloadProgress = "Checking language model..."
+                        isModelDownloading = false,
+                        downloadProgress = "",
+                        downloadProgressValue = 0f,
+                        downloadLanguage = ""
                     )
                 }
 
-                val conditions = DownloadConditions.Builder()
-                    .requireWifi()
-                    .build()
-
-                kotlinx.coroutines.suspendCancellableCoroutine<Unit> { continuation ->
-                    translator.downloadModelIfNeeded(conditions)
-                        .addOnSuccessListener {
-                            if (continuation.isActive) continuation.resume(Unit, null)
-                        }
-                        .addOnFailureListener { e ->
-                            if (continuation.isActive) {
-                                continuation.resumeWith(Result.failure(e))
-                            }
-                        }
-                }
-
-                _uiState.update {
-                    it.copy(isModelDownloading = false, downloadProgress = "")
-                }
+                val translator = getOrCreateTranslator(source, target)
                 refreshDownloadedModels()
 
                 kotlinx.coroutines.suspendCancellableCoroutine<String> { continuation ->
@@ -210,6 +239,7 @@ class TranslateViewModel : ViewModel() {
                     it.copy(
                         isTranslating = false,
                         isModelDownloading = false,
+                        downloadProgressValue = 0f,
                         error = e.localizedMessage ?: "Translation failed"
                     )
                 }
